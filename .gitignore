@@ -132,7 +132,6 @@ $RECYCLE.BIN/
 .cache
 .vercel
 .netlify
-.railway
 
 # ==================== ARQUIVOS TEMPORÁRIOS ====================
 *.tmp

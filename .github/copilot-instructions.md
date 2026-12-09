@@ -1,7 +1,7 @@
 # Copilot Instructions - Casamento Plano Infalível Website
 
 ## Project Overview
-Flask-based website for "Casamento Plano Infalível" (CPI), a Christian couples mentoring service. The site features a public-facing blog/event showcase and an admin panel for content management. Deployed on Railway with PostgreSQL in production, SQLite for local development.
+Flask-based website for "Casamento Plano Infalível" (CPI), a Christian couples mentoring service. The site features a public-facing blog/event showcase and an admin panel for content management. Configured for Google Cloud Run with PostgreSQL in production, SQLite for local development.
 
 ## Architecture & Key Components
 
@@ -44,11 +44,11 @@ python run.py
 ### Database Management
 - **Migrations**: Use Flask-Migrate via CLI: `flask db migrate -m "description"` then `flask db upgrade`
 - **Seeding (dev only)**: `flask seed-db` creates admin user from `ADMIN_PASSWORD` env var
-- **Production Setup**: [setup_railway.py](setup_railway.py) handles Railway initial database setup
+- **Production Setup**: `flask --app run init-db` initializes an empty database
 
 ### Running the Application
 - **Development**: `python run.py` (auto-creates tables if not exists)
-- **Production**: Gunicorn via [Procfile](Procfile): `gunicorn run:app --bind 0.0.0.0:$PORT`
+- **Production**: Gunicorn via [Dockerfile](Dockerfile): `gunicorn run:app --bind 0.0.0.0:$PORT`
 
 ## Project-Specific Conventions
 
@@ -63,7 +63,7 @@ python run.py
 - **Author Tracking**: Posts have `author_id` FK to Usuario (use `current_user.id` when creating)
 
 ### Database URL Handling
-Special Railway compatibility in [app/__init__.py](app/__init__.py):
+PostgreSQL URL normalization in [app/__init__.py](app/__init__.py):
 ```python
 database_url = os.environ.get('DATABASE_URL')
 if database_url and database_url.startswith('postgres://'):
@@ -88,15 +88,12 @@ if database_url and database_url.startswith('postgres://'):
 2. Generate migration: `flask db migrate -m "Add field to Model"`
 3. Review migration file in `migrations/versions/`
 4. Apply: `flask db upgrade`
-5. Test in Railway staging before production deploy
+5. Test in staging before production deploy
 
-### Deployment (Railway)
-- **Auto-deploy**: Git push triggers build via [railway.json](railway.json)
-- **Environment Variables Required**: `SECRET_KEY`, `ADMIN_PASSWORD`, `DATABASE_URL` (auto-provided), `FLASK_ENV=production`
-- **First Deploy**: Run `python setup_railway.py` once to initialize database and admin user
+### Deployment (Cloud Run)
+See [README.md](../README.md) for database initialization, secrets and deployment.
 
 ## Important Files Reference
 - [run.py](run.py) - Application entry point, CLI commands
 - [requirements.txt](requirements.txt) - Python dependencies (Flask 3.x, SQLAlchemy 2.x)
-- [Procfile](Procfile) - Gunicorn config for production
-- [railway.json](railway.json) - Railway deployment configuration
+- [Dockerfile](../Dockerfile) - Production container and Gunicorn command

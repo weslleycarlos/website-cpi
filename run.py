@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import os
 import sys
 import traceback
+import click
 from dotenv import load_dotenv
 
 # Carrega variáveis do .env quando rodar python run.py diretamente
@@ -16,6 +17,23 @@ except Exception as e:
     print(f"❌ Erro ao criar app: {e}")
     traceback.print_exc()
     sys.exit(1)
+
+@app.cli.command("init-db")
+def init_db():
+    """Cria tabelas e, em um banco sem usuários, o primeiro administrador."""
+    db.create_all()
+    if Usuario.query.first() is not None:
+        click.echo("Banco inicializado. Usuários existentes preservados.")
+        return
+    password = os.environ.get('ADMIN_PASSWORD')
+    if not password:
+        raise click.ClickException("Defina ADMIN_PASSWORD para criar o primeiro administrador.")
+    admin = Usuario(username='admin', email=os.environ.get('ADMIN_EMAIL'))
+    admin.set_password(password)
+    db.session.add(admin)
+    db.session.commit()
+    click.echo("Banco inicializado e administrador criado.")
+
 
 @app.cli.command("seed-db")
 def seed_db():

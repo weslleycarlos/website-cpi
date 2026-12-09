@@ -28,6 +28,8 @@ def create_app():
 
     # Configuração do banco de dados
     database_url = os.environ.get('DATABASE_URL')
+    if is_production and not (database_url or '').startswith(('postgres://', 'postgresql://', 'postgresql+psycopg2://')):
+        raise RuntimeError("Configure DATABASE_URL com uma conexão PostgreSQL de produção.")
     if database_url and database_url.startswith('postgres://'):
         database_url = database_url.replace('postgres://', 'postgresql://', 1)
 
@@ -131,19 +133,8 @@ def create_app():
             g.csp_nonce = getattr(request, 'csp_nonce', None) or token_hex(16)
 
     # Configurar logging
-    if os.environ.get('FLASK_ENV') == 'production':
+    if is_production:
         import logging
-        from logging.handlers import RotatingFileHandler
-        
-        # Log de aplicação
-        if not os.path.exists('logs'):
-            os.mkdir('logs')
-        file_handler = RotatingFileHandler('logs/cpi_app.log', maxBytes=10240000, backupCount=10)
-        file_handler.setFormatter(logging.Formatter(
-            '%(asctime)s %(levelname)s: %(message)s [in %(pathname)s:%(lineno)d]'
-        ))
-        file_handler.setLevel(logging.INFO)
-        app.logger.addHandler(file_handler)
         app.logger.setLevel(logging.INFO)
         app.logger.info('CPI Application startup')
     

@@ -10,11 +10,11 @@ Website oficial do projeto **Casamento Plano Infalível** - Mentoria cristã par
 - **Auth:** Flask-Login + bcrypt
 - **Security:** Flask-Talisman (CSP, HTTPS)
 - **Frontend:** HTML5, CSS3 (layout moderno mobile-first), Vanilla JavaScript
-- **Deploy:** Railway + Gunicorn
+- **Deploy:** Google Cloud Run + Gunicorn
 
 ## 📋 Pré-requisitos
 
-- Python 3.8+
+- Python 3.12 (versão do contêiner)
 - pip
 - Git
 
@@ -130,78 +130,66 @@ flask routes
 flask shell
 ```
 
-## 🚀 Deploy em Produção (Railway)
+## Deploy no Google Cloud Run com o banco Neon
 
-### 1. Pré-requisitos
+O Cloud Run executa o site Flask com Gunicorn. Posts, eventos, depoimentos e usuários continuam no PostgreSQL do Neon. Use a mesma base e branch do site na configuração de produção.
 
-- Conta no [Railway](https://railway.app/)
-- Repositório Git (GitHub, GitLab, etc.)
-- Código commitado no repositório
+### 1. Preparar o projeto
 
-### 2. Configuração no Railway
+No console do Google Cloud, crie um projeto, vincule uma conta de faturamento e copie o **ID do projeto**. O build e a hospedagem podem gerar cobranças. Os comandos abaixo são para PowerShell na raiz do repositório, com a Google Cloud CLI instalada. Escolha uma região próxima à do banco para reduzir a latência.
 
-1. **Crie novo projeto:**
-   - Acesse https://railway.app/
-   - Clique em "New Project"
-   - Selecione "Deploy from GitHub repo"
-   - Escolha o repositório `website-cpi`
-
-2. **Adicione PostgreSQL:**
-   - Clique em "+ New"
-   - Selecione "Database" → "PostgreSQL"
-   - Railway criará automaticamente a variável `DATABASE_URL`
-
-3. **Configure variáveis de ambiente:**
-   
-   Vá em **Variables** e adicione:
-
-   ```
-   SECRET_KEY=<gere-uma-chave-segura-64-caracteres>
-   ADMIN_PASSWORD=<senha-forte-para-admin>
-   ADMIN_EMAIL=seu-email@exemplo.com
-   FLASK_ENV=production
-   ```
-
-   **⚠️ Importante:** Não use as mesmas credenciais de desenvolvimento!
-
-4. **Deploy automático:**
-   - Railway detecta automaticamente o `Procfile`
-   - O build inicia automaticamente
-   - Aguarde a conclusão (2-5 minutos)
-
-### 3. Inicialização do Banco de Dados (primeira vez)
-
-Após o primeiro deploy, execute **uma única vez**:
-
-```bash
-# No terminal do Railway (ou via CLI)
-python setup_railway.py
+```powershell
+gcloud auth login
+$projeto = "SEU-ID-DE-PROJETO"
+$regiao = "southamerica-east1"
+gcloud config set project $projeto
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com iam.googleapis.com
+gcloud iam service-accounts create cpi-web --display-name="Site CPI"
+$conta = "cpi-web@$projeto.iam.gserviceaccount.com"
 ```
 
-Este script:
-- ✅ Cria todas as tabelas no PostgreSQL
-- ✅ Cria o usuário admin
-- ✅ **Não** cria dados de exemplo (apenas produção limpa)
+O primeiro build precisa da permissão de compilação. Identifique a conta padrão do Cloud Build e atribua o papel de builder. A pessoa que publica precisa poder fazer deploy a partir do código-fonte, usar a conta do serviço e liberar acesso público. [Permissões para deploy](https://cloud.google.com/run/docs/deploying-source-code)
 
-### 4. Acessar o site
-
-Seu site estará disponível em:
-```
-https://seu-projeto.up.railway.app
+```powershell
+$builder = gcloud builds get-default-service-account --region=$regiao
+$builderEmail = ($builder.Trim() -split '/')[-1]
+gcloud projects add-iam-policy-binding $projeto --member="serviceAccount:$builderEmail" --role="roles/run.builder"
 ```
 
-**Admin:** `https://seu-projeto.up.railway.app/admin/login`
+### 2. Configurar os dois segredos
 
-### 5. Deploy de atualizações
+No **Secret Manager** do projeto, crie os segredos abaixo. Cole somente o valor de cada variável. O arquivo local fica no seu computador.
 
-```bash
-# Faça suas alterações
-git add .
-git commit -m "Descrição das alterações"
-git push origin main
+| Nome do segredo | Valor da primeira versão |
+| --- | --- |
+| `cpi-database-url` | Valor de `DATABASE_URL` do Neon usado pelo site, incluindo os parâmetros de TLS como `sslmode=require` |
+| `cpi-secret-key` | Chave Flask de produção. Reutilize a atual ou gere uma com `python -c "import secrets; print(secrets.token_hex(32))"`. A troca encerra sessões existentes. |
+
+Dê à conta do site acesso aos dois segredos. [Secret Manager no Cloud Run](https://cloud.google.com/run/docs/configuring/services/secrets)
+
+```powershell
+foreach ($segredo in "cpi-database-url", "cpi-secret-key") {
+    gcloud secrets add-iam-policy-binding $segredo --member="serviceAccount:$conta" --role="roles/secretmanager.secretAccessor"
+}
 ```
 
-Railway detecta o push e faz deploy automático! 🚀
+### 3. Banco existente ou instalação nova
+
+Se o site já usava essa base Neon com suas tabelas e usuários, siga direto para a publicação. Para uma base nova, configure `DATABASE_URL`, `SECRET_KEY` e `ADMIN_PASSWORD` em `.env.local` e execute o comando abaixo com o ambiente virtual ativo. Ele cria as tabelas ausentes e o primeiro administrador quando a tabela de usuários está vazia. Alterações em colunas existentes exigem uma migração própria.
+
+```powershell
+$env:FLASK_ENV = "production"
+python -m flask --env-file .env.local --app run init-db
+Remove-Item Env:FLASK_ENV
+```
+
+### 4. Publicar e conferir
+
+```powershell
+gcloud run deploy website-cpi --source=. --region=$regiao --service-account=$conta --allow-unauthenticated --set-env-vars="FLASK_ENV=production" --set-secrets="DATABASE_URL=cpi-database-url:1,SECRET_KEY=cpi-secret-key:1" --max-instances=3 --concurrency=4
+```
+
+Autorize a criação do repositório de imagens no primeiro build. Abra a URL HTTPS indicada pelo comando. Confira um post conhecido em `/blog`, a lista em `/eventos` e o login existente em `/admin/login` antes de apontar o domínio. Para publicar mudanças, repita o comando a partir da versão desejada do código. Ao trocar um segredo, ajuste o número da versão no comando.
 
 ## 🏗️ Estrutura do Projeto
 
@@ -226,8 +214,7 @@ website-cpi/
 ├── .env.example            # Template de variáveis
 ├── requirements.txt        # Dependências Python
 ├── run.py                  # Entry point
-├── Procfile               # Config Railway/Gunicorn
-└── railway.json           # Config Railway
+└── Dockerfile              # Contêiner do Cloud Run
 
 ```
 
@@ -282,11 +269,11 @@ O site foi otimizado para dispositivos móveis com:
 
 ### Erro: "SECRET_KEY must be set in production"
 
-**Solução:** Configure a variável `SECRET_KEY` no Railway ou `.env`
+**Solução:** Configure a variável `SECRET_KEY` no Secret Manager ou no `.env`
 
 ### Erro: "no such table: usuario"
 
-**Solução:** Execute `flask seed-db` (local) ou `python setup_railway.py` (Railway)
+**Solução:** Execute `flask seed-db` (local) ou siga a etapa de inicialização do PostgreSQL acima
 
 ### Erro: "Address already in use"
 
@@ -304,14 +291,6 @@ $env:PORT=5001; python run.py
 **Solução:** Reinstale as dependências:
 ```bash
 pip install -r requirements.txt
-```
-
-### Erro de migração no Railway
-
-**Solução:** 
-```bash
-# Via Railway CLI
-railway run flask db upgrade
 ```
 
 ## 📄 Licença

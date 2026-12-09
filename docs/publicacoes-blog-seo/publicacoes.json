@@ -1,0 +1,35 @@
+[
+  {
+    "numero": 1,
+    "title": "Comunicação no casamento: 7 passos para conversar melhor",
+    "slug": "comunicacao-no-casamento",
+    "summary": "Aprenda a melhorar a comunicação no casamento com escuta, pedidos claros e um exercício de conversa para praticar em casal.",
+    "keyword": "comunicação no casamento",
+    "secondary": "como melhorar a comunicação no casamento; diálogo no casamento; como conversar com o cônjuge",
+    "intent": "Aprender formas práticas de conversar e lidar com diferenças na rotina do casal.",
+    "file": "01-comunicacao-no-casamento.html",
+    "angle": "Guia com sete passos, exemplos de falas e um exercício de quinze minutos."
+  },
+  {
+    "numero": 2,
+    "title": "Como reconstruir a confiança no casamento: guia prático",
+    "slug": "como-reconstruir-confianca-no-casamento",
+    "summary": "Veja como reconstruir a confiança no casamento com responsabilidade, acordos claros, respeito aos limites e atitudes consistentes.",
+    "keyword": "como reconstruir a confiança no casamento",
+    "secondary": "confiança no casamento; reconstruir a confiança; perdão e confiança no casamento",
+    "intent": "Entender como lidar com acordos rompidos e iniciar mudanças responsáveis na relação.",
+    "file": "02-reconstruir-confianca-no-casamento.html",
+    "angle": "Passos para reparar acordos, com distinção entre perdão, confiança e reconciliação."
+  },
+  {
+    "numero": 3,
+    "title": "Devocional para casal: roteiro de 15 minutos e 7 dias",
+    "slug": "devocional-para-casal",
+    "summary": "Comece um devocional para casal com um roteiro de 15 minutos, sugestões bíblicas para sete dias e perguntas para conversar juntos.",
+    "keyword": "devocional para casal",
+    "secondary": "devocional para casais; como fazer devocional em casal; leitura bíblica para casal",
+    "intent": "Encontrar um roteiro simples de leitura bíblica, conversa e oração para fazer em casal.",
+    "file": "03-devocional-para-casal.html",
+    "angle": "Roteiro com divisão de tempo, sete referências bíblicas e ações para o cotidiano."
+  }
+]
